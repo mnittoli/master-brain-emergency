@@ -1,5 +1,6 @@
-const permitted = new Set(['ok', 'problem', 'not_reporting', 'paused']);
+const permitted = new Set(['ok', 'warning', 'problem', 'not_reporting', 'paused']);
 const problemReasons = {
+  mac: 'Mac free space is below 4 GiB.',
   brain: 'A scheduled Brain check failed.',
   orchestra: 'The internal Orchestra check failed.',
   scanner: 'Scanner health checks failed.',
@@ -19,16 +20,20 @@ export function viewState(asset, receipt, now = Date.now(), staleMinutes = 45) {
   if (!receipt || receipt.asset !== asset.id || receipt.source !== asset.source ||
       !permitted.has(receipt.status) ||
       (receipt.status === 'paused' && asset.id !== 'scanner') || checked === null ||
+      (receipt.status === 'warning' && asset.id !== 'mac') ||
       checked > now + 5 * 60_000 ||
       now - checked > staleMinutes * 60_000) {
     const staleAt = checked !== null && checked <= now ?
       new Date(checked + staleMinutes * 60_000).toISOString() : null;
     return {status: 'not reporting', lastOk: when(receipt?.last_ok) === null ? null : receipt.last_ok,
-            lastChange: staleAt || (when(receipt?.last_change) === null ? null : receipt.last_change)};
+            lastChange: staleAt || (when(receipt?.last_change) === null ? null : receipt.last_change),
+            freeGiB: null};
   }
   return {status: receipt.status === 'not_reporting' ? 'not reporting' : receipt.status,
           lastOk: when(receipt.last_ok) === null ? null : receipt.last_ok,
-          lastChange: when(receipt.last_change) === null ? null : receipt.last_change};
+          lastChange: when(receipt.last_change) === null ? null : receipt.last_change,
+          freeGiB: asset.id === 'mac' && typeof receipt.free_gib === 'number' &&
+            Number.isFinite(receipt.free_gib) && receipt.free_gib >= 0 ? receipt.free_gib : null};
 }
 
 export function renderStatus(doc, manifest, receipts, now = Date.now()) {
@@ -44,14 +49,19 @@ export function renderStatus(doc, manifest, receipts, now = Date.now()) {
     badge.textContent = state.status === 'paused' ? 'Paused on purpose' : state.status;
     const reason = doc.createElement('p');
     reason.textContent = state.status === 'problem' ? problemReason(asset) :
+      state.status === 'warning' ? 'Mac free space is below 10 GiB.' :
       state.status === 'paused' ? 'Legacy Scanner reporting is paused by Mike.' :
       state.status === 'not reporting' ? 'No recent status update.' : '';
+    const freeSpace = doc.createElement('p');
+    if (asset.id === 'mac' && state.freeGiB !== null)
+      freeSpace.textContent = `Free space: ${state.freeGiB.toFixed(2)} GiB`;
     const lastOk = doc.createElement('p');
     lastOk.textContent = `Last OK: ${state.lastOk ? new Date(state.lastOk).toLocaleString() : 'never reported'}`;
     const change = doc.createElement('p');
     change.textContent = `Last change: ${state.lastChange ? new Date(state.lastChange).toLocaleString() : 'never reported'}`;
     card.append(title, badge);
     if (reason.textContent) card.append(reason);
+    if (freeSpace.textContent) card.append(freeSpace);
     card.append(lastOk, change); grid.append(card);
   }
 }

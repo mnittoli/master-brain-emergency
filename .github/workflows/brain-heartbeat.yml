@@ -19,14 +19,20 @@ jobs:
         with:
           persist-credentials: true
       - name: Fetch one public labels-only receipt
+        id: receipt
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --max-time 10 --retry 0 \
             'https://brain.mikenittoli.com/emergency-heartbeat.json' \
             -o "$RUNNER_TEMP/brain-heartbeat.json"
-          python3 validate_brain_heartbeat.py "$RUNNER_TEMP/brain-heartbeat.json"
+          verdict="$(python3 validate_brain_heartbeat.py "$RUNNER_TEMP/brain-heartbeat.json")"
+          echo "publish=$verdict" >> "$GITHUB_OUTPUT"
+          if [[ "$verdict" == stale ]]; then
+            echo 'Brain has not reported within 45 minutes; keeping the last public receipt.'
+          fi
       - name: Publish validated receipt
+        if: steps.receipt.outputs.publish == 'publish'
         shell: bash
         run: |
           set -euo pipefail

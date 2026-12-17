@@ -5,6 +5,10 @@ import json
 from pathlib import Path
 import sys
 
+# Brain's systemd writer runs every 30 minutes. The 45-minute window allows
+# routine writer/scheduler delay while the public page uses the same cutoff.
+MAX_AGE = timedelta(minutes=45)
+
 def timestamp(value):
     if value is None:
         return None
@@ -26,6 +30,7 @@ def validate(path):
         raise ValueError('asset count')
     seen = set()
     now = datetime.now(timezone.utc)
+    stale = False
     for row in rows:
         if not isinstance(row, dict) or set(row) != {'asset', 'source', 'status', 'checked_at', 'last_ok', 'last_change'}:
             raise ValueError('row fields')
@@ -38,13 +43,15 @@ def validate(path):
         if row['status'] == 'paused' and asset != 'scanner':
             raise ValueError('paused asset')
         checked = timestamp(row['checked_at'])
-        if checked is None or not timedelta(0) <= now - checked <= timedelta(minutes=10):
-            raise ValueError('stale receipt')
+        if checked is None or checked > now:
+            raise ValueError('future or missing checked_at')
+        if now - checked > MAX_AGE:
+            stale = True
         for field in ('last_ok', 'last_change'):
             value = timestamp(row[field])
-            if value is not None and value > now + timedelta(minutes=5):
+            if value is not None and value > now:
                 raise ValueError('future timestamp')
-    return True
+    return 'stale' if stale else 'publish'
 
 if __name__ == '__main__':
-    validate(sys.argv[1])
+    print(validate(sys.argv[1]))

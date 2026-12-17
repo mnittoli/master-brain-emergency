@@ -14,7 +14,7 @@ const when = value => {
   return Number.isFinite(n) ? n : null;
 };
 
-export function viewState(asset, receipt, now = Date.now(), staleMinutes = 90) {
+export function viewState(asset, receipt, now = Date.now(), staleMinutes = 45) {
   const checked = when(receipt?.checked_at);
   if (!receipt || receipt.asset !== asset.id || receipt.source !== asset.source ||
       !permitted.has(receipt.status) ||

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "stale_minutes": 90,
+  "repository": "mnittoli/master-brain-emergency",
+  "assets": [
+    {"id":"brain","label":"Brain","source":"brain"},
+    {"id":"orchestra","label":"Orchestra","source":"orchestra"},
+    {"id":"scanner","label":"Scanner","source":"scanner"},
+    {"id":"mac","label":"Mac mini / Codex","source":"mac"},
+    {"id":"mikenittoli","label":"mikenittoli.com","source":"brain"},
+    {"id":"contentfalcon","label":"ContentFalcon","source":"brain"},
+    {"id":"rebuildfromzero","label":"RebuildFromZero","source":"brain"},
+    {"id":"leavethehive","label":"LeaveTheHive","source":"brain"},
+    {"id":"wpbuildvault","label":"WP Build Vault","source":"brain"},
+    {"id":"heavyhaze","label":"Heavy Haze","source":"brain"},
+    {"id":"staging2","label":"staging2","source":"brain"},
+    {"id":"gcs","label":"GCS backups","source":"brain"},
+    {"id":"openrouter","label":"OpenRouter","source":"brain"},
+    {"id":"github","label":"GitHub","source":"brain"}
+  ]
+}

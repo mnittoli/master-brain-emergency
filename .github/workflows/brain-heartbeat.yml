@@ -1,0 +1,41 @@
+name: Copy Brain status
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/brain-heartbeat.yml'
+permissions:
+  contents: write
+concurrency:
+  group: brain-heartbeat
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Fetch one public labels-only receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 10 --retry 0 \
+            'https://brain.mikenittoli.com/emergency-heartbeat.json' \
+            -o "$RUNNER_TEMP/brain-heartbeat.json"
+          python3 validate_brain_heartbeat.py "$RUNNER_TEMP/brain-heartbeat.json"
+      - name: Publish validated receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin heartbeat-brain
+          git switch -C heartbeat-brain origin/heartbeat-brain
+          cp "$RUNNER_TEMP/brain-heartbeat.json" heartbeat.json
+          git add -- heartbeat.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='Emergency heartbeat' -c user.email='actions@users.noreply.github.com' \
+              commit -m 'Emergency heartbeat: Brain measurement'
+            git push origin heartbeat-brain
+          fi

@@ -1,4 +1,14 @@
-const permitted = new Set(['ok', 'problem', 'not_reporting']);
+const permitted = new Set(['ok', 'problem', 'not_reporting', 'paused']);
+const problemReasons = {
+  brain: 'A scheduled Brain check failed.',
+  orchestra: 'The internal Orchestra check failed.',
+  scanner: 'Scanner health checks failed.',
+  gcs: 'The latest cloud backup failed or is overdue.',
+  github: 'The GitHub check failed.',
+  openrouter: 'The OpenRouter check failed.'
+};
+const problemReason = asset => problemReasons[asset.id] ||
+  (asset.source === 'brain' ? 'The latest website check failed.' : 'The latest health check failed.');
 const when = value => {
   const n = Date.parse(value || '');
   return Number.isFinite(n) ? n : null;
@@ -7,7 +17,8 @@ const when = value => {
 export function viewState(asset, receipt, now = Date.now(), staleMinutes = 90) {
   const checked = when(receipt?.checked_at);
   if (!receipt || receipt.asset !== asset.id || receipt.source !== asset.source ||
-      !permitted.has(receipt.status) || checked === null ||
+      !permitted.has(receipt.status) ||
+      (receipt.status === 'paused' && asset.id !== 'scanner') || checked === null ||
       checked > now + 5 * 60_000 ||
       now - checked > staleMinutes * 60_000) {
     const staleAt = checked !== null && checked <= now ?
@@ -29,11 +40,18 @@ export function renderStatus(doc, manifest, receipts, now = Date.now()) {
     card.className = 'asset';
     const title = doc.createElement('h2'); title.textContent = asset.label;
     const badge = doc.createElement('strong');
-    badge.className = state.status.replace(' ', '-'); badge.textContent = state.status;
+    badge.className = state.status.replace(' ', '-');
+    badge.textContent = state.status === 'paused' ? 'Paused on purpose' : state.status;
+    const reason = doc.createElement('p');
+    reason.textContent = state.status === 'problem' ? problemReason(asset) :
+      state.status === 'paused' ? 'Legacy Scanner reporting is paused by Mike.' :
+      state.status === 'not reporting' ? 'No recent status update.' : '';
     const lastOk = doc.createElement('p');
     lastOk.textContent = `Last OK: ${state.lastOk ? new Date(state.lastOk).toLocaleString() : 'never reported'}`;
     const change = doc.createElement('p');
     change.textContent = `Last change: ${state.lastChange ? new Date(state.lastChange).toLocaleString() : 'never reported'}`;
-    card.append(title, badge, lastOk, change); grid.append(card);
+    card.append(title, badge);
+    if (reason.textContent) card.append(reason);
+    card.append(lastOk, change); grid.append(card);
   }
 }

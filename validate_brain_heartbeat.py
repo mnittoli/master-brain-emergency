@@ -33,8 +33,10 @@ def validate(path):
         if asset not in expected or asset in seen or row['source'] != 'brain':
             raise ValueError('asset identity')
         seen.add(asset)
-        if row['status'] not in ('ok', 'problem', 'not_reporting'):
+        if row['status'] not in ('ok', 'problem', 'not_reporting', 'paused'):
             raise ValueError('status')
+        if row['status'] == 'paused' and asset != 'scanner':
+            raise ValueError('paused asset')
         checked = timestamp(row['checked_at'])
         if checked is None or not timedelta(0) <= now - checked <= timedelta(minutes=10):
             raise ValueError('stale receipt')

@@ -39,4 +39,12 @@ class BrainReceiptTests(unittest.TestCase):
         receipt['assets'][0]['asset'] = receipt['assets'][1]['asset']
         with self.assertRaises(ValueError): self.check(receipt)
 
+    def test_paused_only_for_scanner(self):
+        receipt = self.receipt()
+        scanner = next(row for row in receipt['assets'] if row['asset'] == 'scanner')
+        scanner['status'] = 'paused'
+        self.assertTrue(self.check(receipt))
+        receipt['assets'][0]['status'] = 'paused'
+        with self.assertRaises(ValueError): self.check(receipt)
+
 if __name__ == '__main__': unittest.main()

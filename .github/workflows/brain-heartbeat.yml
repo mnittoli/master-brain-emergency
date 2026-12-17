@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin heartbeat-brain
+          git fetch origin +refs/heads/heartbeat-brain:refs/remotes/origin/heartbeat-brain
           git switch -C heartbeat-brain origin/heartbeat-brain
           cp "$RUNNER_TEMP/brain-heartbeat.json" heartbeat.json
           git add -- heartbeat.json

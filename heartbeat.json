@@ -1,1 +1,1 @@
-{"version":1,"source":"mac","assets":[{"asset":"mac","source":"mac","status":"warning","checked_at":"2026-12-20T07:00:00.618413+00:00","last_ok":"2026-12-20T00:30:00.967176+00:00","last_change":"2026-12-20T01:00:00.784561+00:00","free_gib":8.49}]}
+{"version":1,"source":"mac","assets":[{"asset":"mac","source":"mac","status":"problem","checked_at":"2026-12-20T07:30:00.664988+00:00","last_ok":"2026-12-20T00:30:00.967176+00:00","last_change":"2026-12-20T07:30:00.664988+00:00","free_gib":2.16}]}

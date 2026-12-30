@@ -36,6 +36,15 @@ export function viewState(asset, receipt, now = Date.now(), staleMinutes = 45) {
             Number.isFinite(receipt.free_gib) && receipt.free_gib >= 0 ? receipt.free_gib : null};
 }
 
+// Only speaks when every card is stale and at least one was read before.
+export function lateNote(manifest, receipts, now = Date.now()) {
+  const rows = manifest.assets.map(asset => [viewState(asset, receipts[asset.id], now, manifest.stale_minutes), when(receipts[asset.id]?.checked_at)]);
+  const times = rows.map(row => row[1]).filter(at => at !== null && at <= now);
+  if (!times.length || rows.some(row => row[0].status !== 'not reporting')) return '';
+  const hours = Math.max(1, Math.round((now - Math.max(...times)) / 3_600_000));
+  return `This outside copy is about ${hours} ${hours === 1 ? 'hour' : 'hours'} old, so it cannot say what is up or down right now.`;
+}
+
 export function renderStatus(doc, manifest, receipts, now = Date.now()) {
   const grid = doc.getElementById('assets');
   grid.replaceChildren();

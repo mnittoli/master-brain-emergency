@@ -20,7 +20,7 @@
 <p>To report a problem, paste: <code>EMERGENCY: &lt;asset&gt; — &lt;what I see&gt;</code></p>
 <p id="updated">Loading heartbeats…</p><main id="assets" aria-live="polite"></main>
 <script type="module">
-import {renderStatus} from './status.mjs';
+import {renderStatus, lateNote} from './status.mjs';
 const manifest = await fetch('./assets.json', {cache:'no-store'}).then(r => r.json());
 const receipts = {};
 const sources = [...new Set(manifest.assets.map(a => a.source))];
@@ -38,5 +38,5 @@ await Promise.all(sources.map(async source => {
   finally { clearTimeout(timeout); }
 }));
 renderStatus(document, manifest, receipts);
-document.getElementById('updated').textContent = `Checked at ${new Date().toLocaleString()}`;
+document.getElementById('updated').textContent = [`Checked at ${new Date().toLocaleString()}.`, lateNote(manifest, receipts)].filter(Boolean).join(' ');
 </script></html>

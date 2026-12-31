@@ -15,6 +15,57 @@ const when = value => {
   return Number.isFinite(n) ? n : null;
 };
 
+const liveUrl = 'https://brain.mikenittoli.com/emergency-heartbeat.json';
+const brainFields = ['asset','source','status','checked_at','last_ok','last_change'];
+function validTime(value, now) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return false;
+  const day = Date.parse(value.slice(0,10)+'T00:00:00Z');
+  return Number.isFinite(day) && new Date(day).toISOString().startsWith(value.slice(0,10)) &&
+    Date.parse(value) <= now + 5 * 60_000; // same clock allowance as viewState
+}
+
+// Validate the entire feed before exposing even one row. Age belongs to viewState:
+// an old direct check must stay visibly stale even if the saved copy says OK.
+function readBatch(batch, manifest, source, via, now) {
+  if (batch?.version !== 1 || batch.source !== source || !Array.isArray(batch.assets)) return null;
+  const expected = new Set(manifest.assets.filter(a => a.source === source).map(a => a.id));
+  if (!expected.size || batch.assets.length !== expected.size) return null;
+  const rows = {};
+  for (const row of batch.assets) {
+    if (row?.source !== source || !expected.delete(row.asset) || !permitted.has(row.status) ||
+        (row.status === 'paused' && row.asset !== 'scanner') ||
+        (row.status === 'warning' && row.asset !== 'mac') ||
+        !validTime(row.checked_at,now) ||
+        (row.last_ok !== null && !validTime(row.last_ok,now)) ||
+        (row.last_change !== null && !validTime(row.last_change,now))) return null;
+    if (source === 'brain' && Object.keys(row).some(k => !brainFields.includes(k))) return null;
+    rows[row.asset] = {...row, via};
+  }
+  return rows;
+}
+
+export async function loadFeed(manifest, source, fetcher = fetch, clock = Date.now) {
+  const copy = `https://raw.githubusercontent.com/${manifest.repository}/heartbeat-${source}/heartbeat.json?t=${clock()}`;
+  const attempts = source === 'brain' ? [[liveUrl, 3000, 'Brain directly']] : [];
+  attempts.push([copy, 6000, 'GitHub copy']);
+  for (const [url, timeout, via] of attempts) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetcher(url, {cache:'no-store', credentials:'omit',
+        redirect:'error', signal:controller.signal});
+      if (response.status !== 200) continue;
+      const rows = readBatch(await response.json(), manifest, source, via, clock());
+      if (rows && !controller.signal.aborted) return rows;
+    } catch {
+      // Includes a denied origin, connection timeout or unreadable JSON.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return {};
+}
+
 export function viewState(asset, receipt, now = Date.now(), staleMinutes = 45) {
   const checked = when(receipt?.checked_at);
   if (!receipt || receipt.asset !== asset.id || receipt.source !== asset.source ||
@@ -64,6 +115,11 @@ export function renderStatus(doc, manifest, receipts, now = Date.now()) {
     const freeSpace = doc.createElement('p');
     if (asset.id === 'mac' && state.freeGiB !== null)
       freeSpace.textContent = `Free space: ${state.freeGiB.toFixed(2)} GiB`;
+    const checked = doc.createElement('p');
+    const receipt = receipts[asset.id];
+    checked.textContent = receipt
+      ? `Checked by ${asset.source === 'mac' ? 'Mac' : 'Brain'}: ${new Date(receipt.checked_at).toLocaleString()} (${receipt.via})`
+      : 'No check received.';
     const lastOk = doc.createElement('p');
     lastOk.textContent = `Last OK: ${state.lastOk ? new Date(state.lastOk).toLocaleString() : 'never reported'}`;
     const change = doc.createElement('p');
@@ -71,6 +127,6 @@ export function renderStatus(doc, manifest, receipts, now = Date.now()) {
     card.append(title, badge);
     if (reason.textContent) card.append(reason);
     if (freeSpace.textContent) card.append(freeSpace);
-    card.append(lastOk, change); grid.append(card);
+    card.append(checked, lastOk, change); grid.append(card);
   }
 }

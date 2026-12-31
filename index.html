@@ -20,23 +20,22 @@
 <p>To report a problem, paste: <code>EMERGENCY: &lt;asset&gt; — &lt;what I see&gt;</code></p>
 <p id="updated">Loading heartbeats…</p><main id="assets" aria-live="polite"></main>
 <script type="module">
-import {renderStatus, lateNote} from './status.mjs';
+import {renderStatus, lateNote, loadFeed} from './status.mjs?v=direct1';
 const manifest = await fetch('./assets.json', {cache:'no-store'}).then(r => r.json());
 const receipts = {};
 const sources = [...new Set(manifest.assets.map(a => a.source))];
+function draw() {
+  renderStatus(document, manifest, receipts);
+  document.getElementById('updated').textContent = lateNote(manifest, receipts);
+}
 await Promise.all(sources.map(async source => {
-  const url = `https://raw.githubusercontent.com/${manifest.repository}/heartbeat-${source}/heartbeat.json?t=${Date.now()}`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 6000);
-  try {
-    const response = await fetch(url, {cache:'no-store', signal:controller.signal});
-    if (!response.ok) return;
-    const batch = await response.json();
-    if (batch.version !== 1 || batch.source !== source || !Array.isArray(batch.assets)) return;
-    for (const item of batch.assets) if (item.source === source) receipts[item.asset] = item;
-  } catch (_) { /* absent feed remains not reporting */ }
-  finally { clearTimeout(timeout); }
+  Object.assign(receipts, await loadFeed(manifest, source));
+  draw();
 }));
-renderStatus(document, manifest, receipts);
-document.getElementById('updated').textContent = [`Checked at ${new Date().toLocaleString()}.`, lateNote(manifest, receipts)].filter(Boolean).join(' ');
+// Even a tab left open through a failure must stop showing expired green checks.
+for (const at of new Set(Object.values(receipts).map(row => row.checked_at))) {
+  const untilStale = Date.parse(at) + manifest.stale_minutes * 60_000 - Date.now();
+  if (untilStale >= 0) setTimeout(draw, untilStale + 1);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 </script></html>
